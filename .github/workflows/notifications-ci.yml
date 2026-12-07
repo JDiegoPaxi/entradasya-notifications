@@ -71,6 +71,7 @@ jobs:
 
           docker run --rm -i \
           hadolint/hadolint:v2.15.1 \
+          hadolint \
           --format json \
           --failure-threshold warning \
           - < "$DOCKERFILE" \
