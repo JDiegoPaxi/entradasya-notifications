@@ -19,40 +19,31 @@ RUN --mount=type=cache,target=/root/.npm \
 # ==================================================
 FROM node:26-trixie-slim AS runtime
 
-USER root
+# Bash permite utilizar pipefail
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-# Asegurar que existan los certificados CA
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
-RUN mkdir -p \
-    /rootfs/usr/local/bin \
-    /rootfs/etc/ssl/certs \
-    /rootfs/tmp
-
-# Copiar Node.js
-RUN cp /usr/local/bin/node /rootfs/usr/local/bin/node
-
-# Mostrar bibliotecas necesarias
-RUN ldd /usr/local/bin/node
-
-# Extraer y copiar bibliotecas compartidas
-RUN ldd /usr/local/bin/node \
-    | awk '$2 == "=>" && $3 ~ /^\// {print $3} $1 ~ /^\// {print $1}' \
+RUN set -eux; \
+    ROOTFS=/rootfs; \
+    mkdir -p "$ROOTFS/usr/local/bin" \
+             "$ROOTFS/etc/ssl/certs" \
+             "$ROOTFS/tmp"; \
+    cp /usr/local/bin/node "$ROOTFS/usr/local/bin/node"; \
+    ldd /usr/local/bin/node > /tmp/node-libs; \
+    cat /tmp/node-libs; \
+    awk '{ \
+        if ($1 ~ /^\//) print $1; \
+        if ($2 == "=>" && $3 ~ /^\//) print $3; \
+    }' /tmp/node-libs \
     | sort -u \
     | while read -r lib; do \
         echo "Copiando biblioteca: $lib"; \
-        mkdir -p "/rootfs$(dirname "$lib")"; \
-        cp -L "$lib" "/rootfs$lib" || exit 1; \
-    done
-
-# Copiar certificados
-RUN test -f /etc/ssl/certs/ca-certificates.crt \
-    && cp /etc/ssl/certs/ca-certificates.crt \
-       /rootfs/etc/ssl/certs/ca-certificates.crt
-
-RUN chmod 1777 /rootfs/tmp
+        mkdir -p "$ROOTFS$(dirname "$lib")"; \
+        cp -L "$lib" "$ROOTFS$lib"; \
+    done; \
+    test -f /etc/ssl/certs/ca-certificates.crt; \
+    cp /etc/ssl/certs/ca-certificates.crt \
+       "$ROOTFS/etc/ssl/certs/ca-certificates.crt"; \
+    chmod 1777 "$ROOTFS/tmp"
 
 
 # ==================================================
