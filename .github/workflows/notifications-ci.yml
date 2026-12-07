@@ -63,15 +63,26 @@ jobs:
       # ==========================================
 
       # 7. Analizar Dockerfile con Hadolint
+
+# 7. Analizar Dockerfile con Hadolint
       - name: Scan Dockerfile with Hadolint
         run: |
+          set +e
+
           docker run --rm -i \
-            hadolint/hadolint:v2.15.1 \
-            hadolint \
-            --format json \
-            --failure-threshold warning \
-            - < "$DOCKERFILE" \
-            > reports/hadolint.json
+          hadolint/hadolint:v2.15.1 \
+          --format json \
+          --failure-threshold warning \
+          - < "$DOCKERFILE" \
+          > reports/hadolint.json
+
+          STATUS=$?
+
+          echo "Hadolint report:"
+          cat reports/hadolint.json
+
+          exit $STATUS
+
 
       # 8. Buscar secretos con Gitleaks
       - name: Scan repository with Gitleaks
